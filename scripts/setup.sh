@@ -37,14 +37,27 @@ extract() {
         echo "note: tar exited nonzero; verifying extracted files"
 }
 
-# 1. System packages
+# Print a visible separator before each build phase, so the percentage
+# progress output of each individual build is not mistaken for one
+# overall progress bar.
+PHASE_TOTAL=5
+PHASE_NUM=0
+phase() {
+    PHASE_NUM=$((PHASE_NUM + 1))
+    echo
+    echo "================================================================"
+    echo "  PHASE ${PHASE_NUM} OF ${PHASE_TOTAL}: $1"
+    echo "================================================================"
+}
+
+phase "installing system packages (apt)"
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
     build-essential cmake git curl doxygen python3 \
     libblas-dev liblapack-dev zlib1g-dev \
     libxml2-dev libffi-dev libfftw3-dev
 
-# 2. gemmi 0.6.2 from pinned source (molmodel requires 0.6.x)
+phase "building gemmi ${GEMMI_VERSION} (molmodel requires 0.6.x)"
 if [ ! -f "third_party/gemmi-${GEMMI_VERSION}/CMakeLists.txt" ]; then
     rm -rf "third_party/gemmi-${GEMMI_VERSION}"
     curl -sL "https://github.com/project-gemmi/gemmi/archive/refs/tags/v${GEMMI_VERSION}.tar.gz" \
@@ -61,8 +74,7 @@ cmake -S "third_party/gemmi-${GEMMI_VERSION}" -B "third_party/gemmi-${GEMMI_VERS
 cmake --build "third_party/gemmi-${GEMMI_VERSION}" -j"$(nproc)"
 sudo cmake --install "third_party/gemmi-${GEMMI_VERSION}"
 
-# 3. Simbody from pinned source. Ubuntu's packaged Simbody (3.7) crashes
-#    most of molmodel's test suite; see docs/DECISION-simbody-3.9.md.
+phase "building simbody ${SIMBODY_VERSION} (Ubuntu's 3.7 crashes most tests; see docs/DECISION-simbody-3.9.md)"
 if [ ! -f "third_party/simbody-Simbody-${SIMBODY_VERSION}/CMakeLists.txt" ]; then
     rm -rf "third_party/simbody-Simbody-${SIMBODY_VERSION}"
     curl -sL "https://github.com/simbody/simbody/archive/refs/tags/Simbody-${SIMBODY_VERSION}.tar.gz" \
@@ -82,8 +94,7 @@ cmake --build "third_party/simbody-Simbody-${SIMBODY_VERSION}" -j"$(nproc)"
 sudo cmake --install "third_party/simbody-Simbody-${SIMBODY_VERSION}"
 sudo ldconfig
 
-# 4. OpenMM 8.6.1 from pinned source. Python wrappers and examples off;
-#    molmodel only needs the core library and plugin headers.
+phase "building openmm ${OPENMM_VERSION} (verified compatible with the OpenMMPlugin source)"
 if [ ! -f "third_party/openmm-${OPENMM_VERSION}/CMakeLists.txt" ]; then
     rm -rf "third_party/openmm-${OPENMM_VERSION}"
     curl -sL "https://github.com/openmm/openmm/archive/refs/tags/${OPENMM_VERSION}.tar.gz" \
@@ -103,15 +114,15 @@ cmake --build "third_party/openmm-${OPENMM_VERSION}" -j"$(nproc)"
 sudo cmake --install "third_party/openmm-${OPENMM_VERSION}"
 sudo ldconfig
 
-# 5. Configure and build molmodel.
-# GEMMI_DIR defaults to third_party/gemmi-0.6.2 in CMakeLists.txt.
-# Simbody_DIR is passed explicitly so the freshly built 3.9 is used
-# rather than any system copy.
+phase "building molmodel"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
     -DSimbody_DIR=/usr/local/lib/cmake/simbody
 cmake --build build -j"$(nproc)"
 
 echo
+echo "================================================================"
+echo "  ALL ${PHASE_TOTAL} PHASES COMPLETE"
+echo "================================================================"
 echo "Build finished. To install system-wide (optional):"
 echo "    sudo cmake --install build && sudo ldconfig"
 echo "To run the test suite:"
