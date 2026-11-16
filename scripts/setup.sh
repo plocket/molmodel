@@ -17,6 +17,26 @@ SIMBODY_VERSION=3.9
 GEMMI_VERSION=0.6.2
 OPENMM_VERSION=8.6.1
 
+# Extract a release tarball into third_party/. Some tar implementations
+# (bsdtar, GNU tar as root) emit "Directory renamed before its status
+# could be extracted" and exit nonzero on GitHub release tarballs, even
+# though extraction succeeds; and some sandbox filesystems (macOS APFS)
+# trigger it. So we do not trust tar's exit code: the caller verifies
+# completeness afterwards via the marker file.
+#
+# OpenMM's docs subtree is pruned below its top level because its
+# CMakeLists.txt contains an unconditional ADD_SUBDIRECTORY(docs-source)
+# but nothing deeper is needed (documentation targets are off by
+# default). This also avoids the tar entries that trigger the
+# renamed-directory warning.
+extract() {
+    local archive=$1 dest=$2
+    mkdir -p "$dest"
+    tar -xzf "$archive" -C "$dest" \
+        --exclude='*/docs-source/*/*' || \
+        echo "note: tar exited nonzero; verifying extracted files"
+}
+
 # 1. System packages
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
@@ -25,13 +45,15 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
     libxml2-dev libffi-dev libfftw3-dev
 
 # 2. gemmi 0.6.2 from pinned source (molmodel requires 0.6.x)
-if [ ! -d "third_party/gemmi-${GEMMI_VERSION}" ]; then
-    mkdir -p third_party
+if [ ! -f "third_party/gemmi-${GEMMI_VERSION}/CMakeLists.txt" ]; then
+    rm -rf "third_party/gemmi-${GEMMI_VERSION}"
     curl -sL "https://github.com/project-gemmi/gemmi/archive/refs/tags/v${GEMMI_VERSION}.tar.gz" \
         -o /tmp/gemmi-${GEMMI_VERSION}.tar.gz
-    tar -xzf /tmp/gemmi-${GEMMI_VERSION}.tar.gz -C third_party/
+    extract /tmp/gemmi-${GEMMI_VERSION}.tar.gz third_party
     rm /tmp/gemmi-${GEMMI_VERSION}.tar.gz
 fi
+[ -f "third_party/gemmi-${GEMMI_VERSION}/CMakeLists.txt" ] || \
+    { echo "gemmi extraction failed"; exit 1; }
 cmake -S "third_party/gemmi-${GEMMI_VERSION}" -B "third_party/gemmi-${GEMMI_VERSION}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_SHARED_LIBS=ON \
@@ -41,13 +63,15 @@ sudo cmake --install "third_party/gemmi-${GEMMI_VERSION}"
 
 # 3. Simbody from pinned source. Ubuntu's packaged Simbody (3.7) crashes
 #    most of molmodel's test suite; see docs/DECISION-simbody-3.9.md.
-if [ ! -d "third_party/simbody-Simbody-${SIMBODY_VERSION}" ]; then
-    mkdir -p third_party
+if [ ! -f "third_party/simbody-Simbody-${SIMBODY_VERSION}/CMakeLists.txt" ]; then
+    rm -rf "third_party/simbody-Simbody-${SIMBODY_VERSION}"
     curl -sL "https://github.com/simbody/simbody/archive/refs/tags/Simbody-${SIMBODY_VERSION}.tar.gz" \
         -o /tmp/simbody-${SIMBODY_VERSION}.tar.gz
-    tar -xzf /tmp/simbody-${SIMBODY_VERSION}.tar.gz -C third_party/
+    extract /tmp/simbody-${SIMBODY_VERSION}.tar.gz third_party
     rm /tmp/simbody-${SIMBODY_VERSION}.tar.gz
 fi
+[ -f "third_party/simbody-Simbody-${SIMBODY_VERSION}/CMakeLists.txt" ] || \
+    { echo "simbody extraction failed"; exit 1; }
 cmake -S "third_party/simbody-Simbody-${SIMBODY_VERSION}" \
       -B "third_party/simbody-Simbody-${SIMBODY_VERSION}" \
     -DCMAKE_BUILD_TYPE=Release \
@@ -60,13 +84,15 @@ sudo ldconfig
 
 # 4. OpenMM 8.6.1 from pinned source. Python wrappers and examples off;
 #    molmodel only needs the core library and plugin headers.
-if [ ! -d "third_party/openmm-${OPENMM_VERSION}" ]; then
-    mkdir -p third_party
+if [ ! -f "third_party/openmm-${OPENMM_VERSION}/CMakeLists.txt" ]; then
+    rm -rf "third_party/openmm-${OPENMM_VERSION}"
     curl -sL "https://github.com/openmm/openmm/archive/refs/tags/${OPENMM_VERSION}.tar.gz" \
         -o /tmp/openmm-${OPENMM_VERSION}.tar.gz
-    tar -xzf /tmp/openmm-${OPENMM_VERSION}.tar.gz -C third_party/
+    extract /tmp/openmm-${OPENMM_VERSION}.tar.gz third_party
     rm /tmp/openmm-${OPENMM_VERSION}.tar.gz
 fi
+[ -f "third_party/openmm-${OPENMM_VERSION}/CMakeLists.txt" ] || \
+    { echo "openmm extraction failed"; exit 1; }
 cmake -S "third_party/openmm-${OPENMM_VERSION}" \
       -B "third_party/openmm-${OPENMM_VERSION}" \
     -DCMAKE_BUILD_TYPE=Release \
@@ -82,7 +108,8 @@ sudo ldconfig
 # Simbody_DIR is passed explicitly so the freshly built 3.9 is used
 # rather than any system copy.
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-    -DSimbody_DIR=/usr/local/lib/cmake/simbodycmake --build build -j"$(nproc)"
+    -DSimbody_DIR=/usr/local/lib/cmake/simbody
+cmake --build build -j"$(nproc)"
 
 echo
 echo "Build finished. To install system-wide (optional):"

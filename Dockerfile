@@ -58,10 +58,14 @@ RUN curl -sL "https://github.com/simbody/simbody/archive/refs/tags/Simbody-${SIM
     ldconfig
 
 # OpenMM 8.6.1 from pinned source. Python wrappers and examples are off;
-# molmodel only needs the core library and plugin headers.
+# molmodel only needs the core library and plugin headers. The docs
+# subtree is pruned below its top level: OpenMM's build requires
+# docs-source/CMakeLists.txt to exist, but nothing deeper is needed (see
+# scripts/setup.sh extract() for why).
 RUN curl -sL "https://github.com/openmm/openmm/archive/refs/tags/${OPENMM_VERSION}.tar.gz" \
         -o /tmp/openmm.tar.gz && \
-    mkdir /opt/openmm && tar -xzf /tmp/openmm.tar.gz -C /opt/openmm --strip-components=1 && \
+    mkdir /opt/openmm && tar -xzf /tmp/openmm.tar.gz -C /opt/openmm --strip-components=1 \
+        --exclude='*/docs-source/*/*' && \
     rm /tmp/openmm.tar.gz && \
     cmake -S /opt/openmm -B /opt/openmm/build \
         -DCMAKE_BUILD_TYPE=Release \

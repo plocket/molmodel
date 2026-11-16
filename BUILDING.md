@@ -55,9 +55,13 @@ cmake --build third_party/simbody-Simbody-3.9 -j"$(nproc)"
 sudo cmake --install third_party/simbody-Simbody-3.9 && sudo ldconfig
 
 # 4. OpenMM 8.6.1 from source. Python wrappers and examples off; molmodel
-#    only needs the core library and plugin headers.
+#    only needs the core library and plugin headers. The docs subtree is
+#    pruned below its top level (OpenMM's build requires
+#    docs-source/CMakeLists.txt to exist, but nothing deeper is needed;
+#    this also avoids a "Directory renamed before its status could be
+#    extracted" tar error seen on some systems).
 curl -sL https://github.com/openmm/openmm/archive/refs/tags/8.6.1.tar.gz -o /tmp/openmm.tar.gz
-tar -xzf /tmp/openmm.tar.gz -C third_party/ && rm /tmp/openmm.tar.gz
+tar -xzf /tmp/openmm.tar.gz -C third_party/ --exclude='*/docs-source/*/*' && rm /tmp/openmm.tar.gz
 cmake -S third_party/openmm-8.6.1 -B third_party/openmm-8.6.1 \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
     -DOPENMM_BUILD_EXAMPLES=OFF -DOPENMM_BUILD_PYTHON_WRAPPERS=OFF
