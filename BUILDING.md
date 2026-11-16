@@ -111,10 +111,12 @@ listed.
 
 Details:
 
-- **gemmi must be 0.6.x.** The source was adapted to gemmi 0.6 (commits
+- **gemmi must be 0.6.x** (docs/DECISION-gemmi-vendored.md). The source
+  was adapted to gemmi 0.6 (commits
   "Adapt to gemmi 0.6", "Do not call functions from gemmi::impl
   namespace"). Newer gemmi versions do not compile against this code.
-- **GEMMI_DIR must point at a built gemmi tree.** molmodel adds
+- **GEMMI_DIR must point at a built gemmi tree**
+  (docs/DECISION-gemmi-vendored.md). molmodel adds
   `${GEMMI_DIR}/include` and `${GEMMI_DIR}/lib` directly, so the tree
   needs both. The default assumes `third_party/gemmi-0.6.2` has been
   built in place (steps above do exactly that).
