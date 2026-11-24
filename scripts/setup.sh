@@ -17,6 +17,13 @@ SIMBODY_VERSION=3.9
 GEMMI_VERSION=0.6.2
 OPENMM_VERSION=8.6.1
 
+# Everything this script builds is installed under one prefix, and phase 5
+# points molmodel back at that same prefix. Override it only if you also
+# reinstall the dependencies (e.g. PREFIX=$HOME/.local ./setup.sh).
+PREFIX=${PREFIX:-/usr/local}
+# Pin the library dir: on Debian/Ubuntu, GNUInstallDirs can otherwise pick
+# lib/<arch-triplet> (multiarch), which would desync the install paths below.
+
 # Extract a release tarball into third_party/. Some tar implementations
 # (bsdtar, GNU tar as root) emit "Directory renamed before its status
 # could be extracted" and exit nonzero on GitHub release tarballs, even
@@ -70,6 +77,8 @@ fi
     { echo "gemmi extraction failed"; exit 1; }
 cmake -S "third_party/gemmi-${GEMMI_VERSION}" -B "third_party/gemmi-${GEMMI_VERSION}" \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
     -DBUILD_SHARED_LIBS=ON \
     -DUSE_PYTHON=OFF
 cmake --build "third_party/gemmi-${GEMMI_VERSION}" -j"$(nproc)"
@@ -88,7 +97,8 @@ fi
 cmake -S "third_party/simbody-Simbody-${SIMBODY_VERSION}" \
       -B "third_party/simbody-Simbody-${SIMBODY_VERSION}" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr/local \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
     -DBUILD_EXAMPLES=OFF \
     -DBUILD_TESTING=OFF
 cmake --build "third_party/simbody-Simbody-${SIMBODY_VERSION}" -j"$(nproc)"
@@ -108,7 +118,8 @@ fi
 cmake -S "third_party/openmm-${OPENMM_VERSION}" \
       -B "third_party/openmm-${OPENMM_VERSION}" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr/local \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
     -DOPENMM_BUILD_EXAMPLES=OFF \
     -DOPENMM_BUILD_PYTHON_WRAPPERS=OFF
 cmake --build "third_party/openmm-${OPENMM_VERSION}" -j"$(nproc)"
@@ -116,8 +127,15 @@ sudo cmake --install "third_party/openmm-${OPENMM_VERSION}"
 sudo ldconfig
 
 phase "building molmodel" "links against the dependency versions built above"
+# Pin Simbody and OpenMM to the versions this script installed above
+# (under $PREFIX), so a stray apt-installed OpenMM (or a stale CMake cache
+# that found one which was later removed) cannot hijack the build. OpenMM is
+# found by molmodel's custom FindOpenMM.cmake, which caches raw paths rather
+# than an imported target, so pass the paths directly.
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-    -DSimbody_DIR=/usr/local/lib/cmake/simbody
+    -DSimbody_DIR="$PREFIX/lib/cmake/simbody" \
+    -DOpenMM_INCLUDE_DIR="$PREFIX/include" \
+    -DOpenMM_LIBRARY="$PREFIX/lib/libOpenMM.so"
 cmake --build build -j"$(nproc)"
 
 echo
