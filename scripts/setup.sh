@@ -7,7 +7,7 @@
 # Dependency policy (matches the Dockerfile): all three dependencies
 # from pinned source releases:
 # - gemmi 0.6.2 (required, newer does not compile)
-# - Simbody 3.9 (docs/DECISION-simbody-3.9.md)
+# - Simbody 3.9 (decisions/DECISION-simbody-3.9.md)
 # - OpenMM 8.6.1 (verified compatible with the OpenMMPlugin source)
 #
 # Everything is installed under third_party/install inside the repo, so
@@ -132,7 +132,7 @@ fi
 # multiarch (lib/<triplet>) cannot desync the install layout.
 # ---------------------------------------------------------------------------
 
-phase "building gemmi ${GEMMI_VERSION}" "molmodel requires 0.6.x; see docs/DECISION-gemmi-vendored.md"
+phase "building gemmi ${GEMMI_VERSION}" "molmodel requires 0.6.x; see decisions/DECISION-gemmi-vendored.md"
 if [ ! -f "third_party/gemmi-${GEMMI_VERSION}/CMakeLists.txt" ]; then
     rm -rf "third_party/gemmi-${GEMMI_VERSION}"
     curl -sL "https://github.com/project-gemmi/gemmi/archive/refs/tags/v${GEMMI_VERSION}.tar.gz" \
@@ -151,7 +151,7 @@ cmake -S "third_party/gemmi-${GEMMI_VERSION}" -B "third_party/gemmi-${GEMMI_VERS
 cmake --build "third_party/gemmi-${GEMMI_VERSION}" -j"$NPROC"
 cmake --install "third_party/gemmi-${GEMMI_VERSION}"
 
-phase "building simbody ${SIMBODY_VERSION}" "Ubuntu's 3.7 crashes most tests; see docs/DECISION-simbody-3.9.md"
+phase "building simbody ${SIMBODY_VERSION}" "Ubuntu's 3.7 crashes most tests; see decisions/DECISION-simbody-3.9.md"
 if [ ! -f "third_party/simbody-Simbody-${SIMBODY_VERSION}/CMakeLists.txt" ]; then
     rm -rf "third_party/simbody-Simbody-${SIMBODY_VERSION}"
     curl -sL "https://github.com/simbody/simbody/archive/refs/tags/Simbody-${SIMBODY_VERSION}.tar.gz" \

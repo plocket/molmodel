@@ -1,7 +1,7 @@
 # Plan: pinned-from-source build
 
 Status: segfault investigation done; Simbody 3.9 chosen
-(docs/DECISION-simbody-3.9.md). Done: CMake version check, pinned
+(decisions/DECISION-simbody-3.9.md). Done: CMake version check, pinned
 Dockerfile (verified with docker build/run), setup.sh rewritten to match
 Dockerfile policy, BUILDING.md updated, OpenMM 8.6.1 pinned (2025-11,
 verified: plugin compiles, same 35/37 suite result). Not started: CI

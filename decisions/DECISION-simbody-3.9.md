@@ -14,7 +14,7 @@ program teardown). The crash is in Simbody, not molmodel, but it makes
 the test suite useless as a signal and raises the question of what
 "working" means for this project.
 
-The plan in docs/PLAN-pinned-build.md proposed pinning dependency
+The plan in decisions/PLAN-pinned-build.md proposed pinning dependency
 versions built from source. Before committing to that path, we tested
 which Simbody version to pin.
 

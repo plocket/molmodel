@@ -14,7 +14,7 @@ docker run -it --rm molmodel bash # shell with molmodel built and installed
 ```
 
 The image builds gemmi 0.6.2, Simbody 3.9, and OpenMM 8.6.1 from pinned
-source releases. See docs/DECISION-simbody-3.9.md for why Simbody is
+source releases. See decisions/DECISION-simbody-3.9.md for why Simbody is
 pinned.
 
 ### Option 2: Direct build (any Linux distribution, macOS, Windows)
@@ -139,16 +139,16 @@ listed.
 
 Details:
 
-- **gemmi must be 0.6.x** (docs/DECISION-gemmi-vendored.md). The source
+- **gemmi must be 0.6.x** (decisions/DECISION-gemmi-vendored.md). The source
   was adapted to gemmi 0.6 (commits
   "Adapt to gemmi 0.6", "Do not call functions from gemmi::impl
   namespace"). Newer gemmi versions do not compile against this code.
 - **GEMMI_DIR must point at a built gemmi tree**
-  (docs/DECISION-gemmi-vendored.md). molmodel adds
+  (decisions/DECISION-gemmi-vendored.md). molmodel adds
   `${GEMMI_DIR}/include` and `${GEMMI_DIR}/lib` directly, so the tree
   needs both. The default assumes `third_party/gemmi-0.6.2` has been
   built in place (steps above do exactly that).
-- **Simbody 3.9 is pinned.** See docs/DECISION-simbody-3.9.md. Ubuntu's
+- **Simbody 3.9 is pinned.** See decisions/DECISION-simbody-3.9.md. Ubuntu's
   packaged 3.7 segfaults 25 of 37 tests. CMakeLists.txt refuses to
   configure against Simbody older than 3.8 and warns below 3.9. Watch
   the "Found Simbody version X" line in cmake output: a wrong
@@ -164,7 +164,7 @@ Details:
 ## What a successful build looks like
 
 `ctest --test-dir build` reports 35 of 37 tests passing. The 2 failures
-are known and recorded in docs/DECISION-simbody-3.9.md:
+are known and recorded in decisions/DECISION-simbody-3.9.md:
 
 1. `TestPdb` — a round-trip string comparison in molmodel's own
    recently modified writePdb code (tests/TestPdb.cpp:73).
@@ -181,4 +181,4 @@ headless systems; that is expected and not counted above.
   third_party/README.md)
 - `build/` — CMake build directory (not committed)
 - `scripts/setup.sh` — the one-command local build
-- `docs/` — decision and plan records
+- `decisions/` — decision and plan records

@@ -4,7 +4,7 @@
 # source releases.
 # - gemmi 0.6.2 is required; newer gemmi does not compile against this
 #   code
-# - Simbody 3.9 per docs/DECISION-simbody-3.9.md (Ubuntu's 3.7 crashes
+# - Simbody 3.9 per decisions/DECISION-simbody-3.9.md (Ubuntu's 3.7 crashes
 #   most tests)
 # - OpenMM 8.6.1, verified compatible with the OpenMMPlugin source
 #   (2025-11); apt's 8.1.2 also worked but is unpinned, so source is
@@ -43,7 +43,7 @@ RUN curl -sL "https://github.com/project-gemmi/gemmi/archive/refs/tags/v${GEMMI_
     cmake --install /opt/gemmi/build
 
 # Simbody 3.9 from pinned source. Ubuntu's packaged Simbody (3.7) crashes
-# most of molmodel's test suite; see docs/DECISION-simbody-3.9.md.
+# most of molmodel's test suite; see decisions/DECISION-simbody-3.9.md.
 RUN curl -sL "https://github.com/simbody/simbody/archive/refs/tags/Simbody-${SIMBODY_VERSION}.tar.gz" \
         -o /tmp/simbody.tar.gz && \
     mkdir /opt/simbody && tar -xzf /tmp/simbody.tar.gz -C /opt/simbody --strip-components=1 && \
