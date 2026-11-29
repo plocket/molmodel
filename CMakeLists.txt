@@ -119,6 +119,7 @@ include_directories(SYSTEM ${ZLIB_INCLUDE_DIRS})
 
 # Make everything go in the same binary directory. (These are CMake-defined
 # variables.)
+SET(BUILD_BINARY_DIR ${CMAKE_BINARY_DIR})
 SET(EXECUTABLE_OUTPUT_PATH ${BUILD_BINARY_DIR})
 SET(LIBRARY_OUTPUT_PATH ${BUILD_BINARY_DIR})
 
