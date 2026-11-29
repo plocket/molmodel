@@ -88,4 +88,4 @@ RUN cmake -S . -B build \
     ldconfig
 
 # Smoke test: a program that does not need a visualizer.
-CMD ["build/tests/TestEthane"]
+CMD ["build/TestEthane"]
