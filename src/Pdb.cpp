@@ -89,22 +89,26 @@ bool PdbResidueId::operator<(const PdbResidueId& other) const {
 
 // coordinate is the actual number to be written, so it should be in Å for PDB format.
 // PDB format (columns 31-38 etc.) is an 8-column field, normally %8.3f, i.e. three
-// decimal places. Reduce precision only when the number would otherwise overflow
-// the 8-column field (values beyond |999.999| negative / 9999.999 positive).
+// decimal places. Reduce the precision only when the value would otherwise
+// overflow the 8-column field. The checks go from the most extreme range down,
+// so that each value gets the highest precision that still fits. Every range
+// boundary below gives exactly 8 characters with the stated precision, for
+// example "9999.999" (precision 3), "10000.00" (2), "100000.0" (1),
+// "1000000" (0). See decisions/DECISION-pdb-coordinate-format.md.
 void writeCoordToStream(std::ostream& os, const double coordinate  ) {
     const int width = 8; // PDB coordinates are fixed to 8 columns.
+    if ((coordinate <= -10000000.00) || (coordinate >=100000000.00)){
+        SimTK_ASSERT_ALWAYS(0,"A coordinate is too large to print in PDB format");
+    }
     int precision = 3;
-    if ((coordinate <= -1000.00) || (coordinate >=10000.00)){
-        precision = 2;
+    if ((coordinate <= -100000.00) || (coordinate >=1000000.00)){
+        precision = 0;
     }
     else if ((coordinate <= -10000.00) || (coordinate >=100000.00)){
         precision = 1;
     }
-    else if ((coordinate <= -100000.00) || (coordinate >=1000000.00)){
-        precision = 0;
-    }
-    else if ((coordinate <= -10000000.00) || (coordinate >=100000000.00)){
-        SimTK_ASSERT_ALWAYS(0,"A coordinate is too large to print in PDB format");
+    else if ((coordinate <= -1000.00) || (coordinate >=10000.00)){
+        precision = 2;
     }
     
     os << std::right << std::setw(width) << std::setiosflags(std::ios::fixed) << std::setprecision(precision)<<coordinate;
