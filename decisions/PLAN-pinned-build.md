@@ -38,6 +38,10 @@ segfaults gone. Remaining failures, both assertion failures, not crashes:
   Physics tolerance assertion (mean energy at tolerance 0.2). Behavior
   change in the thermostat arrived in 3.8 and is unchanged in 3.9.
 
+Both remaining failures are fixed. The test suite now passes 37 of 37
+tests. See decisions/DECISION-pdb-coordinate-format.md and
+decisions/DECISION-nose-hoover-1d-tolerance.md for the rationale.
+
 ## Simbody 3.8 verification (done after 3.9)
 
 Built Simbody-3.8 the same way as 3.9. Result: 34/37 pass. Failures:
