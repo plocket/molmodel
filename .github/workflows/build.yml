@@ -21,5 +21,5 @@ jobs:
 
       - name: Test suite
         run: |
+          set -o pipefail
           docker run --rm molmodel bash -c "ctest --test-dir build --output-on-failure" | tee ctest.log
-          grep -E "95% tests passed" ctest.log
