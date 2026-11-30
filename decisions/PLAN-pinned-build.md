@@ -58,17 +58,7 @@ calls updDefaultState() at a point 3.7 silently permitted. 3.9 passes
 this test again (check relaxed or fixed upstream). So 3.8 is the
 strictest release for this codebase; 3.9 dominates it.
 
-## Version comparison table
-
-| Simbody | pass | failures |
-|---------|------|----------|
-| 3.7 (apt) | 12/37 | 25 segfaults in libSimTKcommon State copy |
-| 3.8 (source) | 34/37 | TestDuMMForces (realizeTopology strictness), TestNoseHooverThermostat (tolerance), TestPdb (molmodel's own) |
-| 3.9 (source) | 35/37 | TestNoseHooverThermostat (tolerance), TestPdb (molmodel's own) |
-
-Conclusion: pin Simbody 3.9. It has the fewest failures of the three,
-and 3.8's extra failure indicates molmodel relies on state handling
-that only 3.9 permits without complaint.
+Version comparison data: see decisions/DECISION-simbody-3.9.md.
 
 ## Goal
 
@@ -171,3 +161,16 @@ scripts/setup.sh and BUILDING.md stays valid throughout.
 - OpenMM version compatibility with the OpenMMPlugin source in this
   repo. ANSWERED 2025-11: OpenMM 8.6.1 works (plugin compiles, 35/37
   tests, same as apt 8.1.2). Pinned in Dockerfile and setup.sh.
+
+## Current risks to turn into error messages
+
+Status: open. No gemmi version check exists in CMakeLists.txt
+(verified: grep for gemmi/GEMMI version checks returns nothing).
+Building against an unsupported gemmi (e.g. 0.7.x) fails with cryptic
+compile errors instead of a clear message. Work item: add a version
+check analogous to the Simbody check at CMakeLists.txt lines 110-113.
+
+Status: open. No OpenMM version check exists. The OpenMMPlugin source
+must match OpenMM's plugin API; a mismatch currently surfaces as
+plugin compile errors. Work item: add a version check or document the
+verified compatible version (8.6.1) near the plugin build.

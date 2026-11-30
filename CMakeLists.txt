@@ -119,6 +119,9 @@ include_directories(SYSTEM ${ZLIB_INCLUDE_DIRS})
 
 # Make everything go in the same binary directory. (These are CMake-defined
 # variables.)
+# WARNING: all binaries (tests, examples) build into the top of the build
+# tree. Hardcoded per-subdirectory paths (e.g. build/tests/TestEthane) will
+# break.
 SET(BUILD_BINARY_DIR ${CMAKE_BINARY_DIR})
 SET(EXECUTABLE_OUTPUT_PATH ${BUILD_BINARY_DIR})
 SET(LIBRARY_OUTPUT_PATH ${BUILD_BINARY_DIR})

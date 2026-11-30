@@ -32,8 +32,8 @@ which Simbody version to pin.
 | Simbody | pass | failures |
 |---------|------|----------|
 | 3.7 (apt) | 12/37 | 25 segfaults in libSimTKcommon State copy |
-| 3.8 (source) | 34/37 | TestDuMMForces, TestNoseHooverThermostat, TestPdb |
-| 3.9 (source) | 35/37 | TestNoseHooverThermostat, TestPdb |
+| 3.8 (source) | 34/37 | TestDuMMForces (realizeTopology strictness), TestNoseHooverThermostat (tolerance), TestPdb (molmodel's own) |
+| 3.9 (source) | 35/37 | TestNoseHooverThermostat (tolerance), TestPdb (molmodel's own) |
 
 Nature of each failure:
 
