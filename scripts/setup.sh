@@ -126,6 +126,15 @@ if [ -n "$MISSING" ]; then
     exit 1
 fi
 
+# Simbody 3.9 requires CMake >= 3.21. Fail here, before any downloads.
+CMAKE_VERSION=$(cmake --version | head -n1 | cut -d' ' -f3)
+CMAKE_NEEDED=3.21
+# sort -V handles two-part versions and suffixes like 3.21.0-rc1.
+if [ "$(printf '%s\n%s\n' "$CMAKE_VERSION" "$CMAKE_NEEDED" | sort -V | head -n1)" != "$CMAKE_NEEDED" ]; then
+    echo "ERROR: cmake $CMAKE_VERSION found, but Simbody ${SIMBODY_VERSION} requires cmake >= ${CMAKE_NEEDED}."
+    exit 1
+fi
+
 # ---------------------------------------------------------------------------
 # PHASES 2-4: pinned dependency releases, installed under $PREFIX.
 # CMAKE_INSTALL_LIBDIR=lib pins the library directory so Debian/Ubuntu
@@ -211,18 +220,26 @@ case "$(uname -s)" in
 esac
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
     -DSimbody_DIR="$PREFIX/lib/cmake/simbody" \
     -DOpenMM_INCLUDE_DIR="$PREFIX/include" \
     -DOpenMM_LIBRARY="$OPENMM_LIBRARY_FILE" \
     -DCMAKE_INSTALL_RPATH="$PREFIX/lib"
 
 cmake --build build -j"$NPROC"
+# Multi-config generators (Windows/MSYS) need --config to pick Release.
+case "$(uname -s)" in
+    CYGWIN*|MSYS*|MINGW*) cmake --install build --config Release ;;
+    *)                    cmake --install build ;;
+esac
 
 echo
 echo "================================================================"
 echo "ALL ${PHASE_TOTAL} PHASES COMPLETE"
 echo "================================================================"
-echo "Build finished. Dependencies live in $PREFIX."
+echo "Build finished. molmodel and its dependencies are installed in $PREFIX."
+echo "Downstream projects can use find_package(Molmodel) with"
+echo "    -DCMAKE_PREFIX_PATH=$PREFIX"
 if [ "$PREFIX" = "$REPO_ROOT/third_party/install" ]; then
     echo "Nothing outside this repository was modified."
 fi
