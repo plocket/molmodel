@@ -174,3 +174,17 @@ Status: open. No OpenMM version check exists. The OpenMMPlugin source
 must match OpenMM's plugin API; a mismatch currently surfaces as
 plugin compile errors. Work item: add a version check or document the
 verified compatible version (8.6.1) near the plugin build.
+
+Status: open. EXECUTABLE_OUTPUT_PATH and LIBRARY_OUTPUT_PATH in
+CMakeLists.txt (set near line 121) are deprecated in modern CMake;
+their replacements are CMAKE_RUNTIME_OUTPUT_DIRECTORY and
+CMAKE_LIBRARY_OUTPUT_DIRECTORY / CMAKE_ARCHIVE_OUTPUT_DIRECTORY. If a
+future CMake release drops the old variables, test registration and
+the Dockerfile smoke test break the same way the missing
+BUILD_BINARY_DIR did (see decisions/DECISION-log.md). Work item:
+research first, do not change yet -- find the exact behavioral
+differences between the old and new variables (multi-config
+generators, per-config subdirectories such as Debug/, effects on the
+install logic and on ADD_TEST paths in tests/CMakeLists.txt, and any
+other consumers), and record what problems a migration could cause
+before deciding whether to do it.
