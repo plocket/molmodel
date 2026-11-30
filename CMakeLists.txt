@@ -103,12 +103,26 @@ find_package(ZLIB REQUIRED)
 
 GET_SIMBODY_VERSION(${Simbody_VERSION})
 
+# Simbody 3.7 and older have a bug that segfaults 25 of the 37 tests
+# (SimTK::State copy, see decisions/DECISION-simbody-3.9.md). 3.8 and 3.9 are
+# verified working; 3.9 is the version the from-source path pins, and
+# TestNoseHooverThermostat behaves differently below it.
+if (${Simbody_VERSION} VERSION_LESS 3.8)
+    message(FATAL_ERROR "Simbody 3.8 or newer is required (found ${Simbody_VERSION}). Older versions crash most tests. See decisions/DECISION-simbody-3.9.md.")
+elseif (${Simbody_VERSION} VERSION_LESS 3.9)
+    message(WARNING "Simbody ${Simbody_VERSION} found; 3.9 is the tested version (see decisions/DECISION-simbody-3.9.md). Some tests are expected to fail.")
+endif ()
+
 include_directories(SYSTEM ${Simbody_INCLUDE_DIR})
 include_directories(SYSTEM ${OpenMM_INCLUDE_DIR})
 include_directories(SYSTEM ${ZLIB_INCLUDE_DIRS})
 
 # Make everything go in the same binary directory. (These are CMake-defined
 # variables.)
+# WARNING: all binaries (tests, examples) build into the top of the build
+# tree. Hardcoded per-subdirectory paths (e.g. build/tests/TestEthane) will
+# break.
+SET(BUILD_BINARY_DIR ${CMAKE_BINARY_DIR})
 SET(EXECUTABLE_OUTPUT_PATH ${BUILD_BINARY_DIR})
 SET(LIBRARY_OUTPUT_PATH ${BUILD_BINARY_DIR})
 
@@ -298,9 +312,23 @@ ENDFOREACH(subdir)
 
 INCLUDE_DIRECTORIES(BEFORE ${PROJECT_SOURCE_DIR}/src)
 
-if (NOT ${GEMMI_DIR} STREQUAL "")
+# Default to the vendored gemmi under third_party/ if GEMMI_DIR was not
+# provided on the command line. The include path below points into gemmi's
+# source tree, and the library paths cover both an in-place build (shared
+# library left in the source root, as BUILDING.md and scripts/setup.sh do)
+# and an installed layout (library under lib/).
+if ("${GEMMI_DIR}" STREQUAL "")
+    if (EXISTS "${CMAKE_SOURCE_DIR}/third_party/gemmi-0.6.2/CMakeLists.txt")
+        set(GEMMI_DIR "${CMAKE_SOURCE_DIR}/third_party/gemmi-0.6.2")
+    endif ()
+endif ()
+
+if (NOT "${GEMMI_DIR}" STREQUAL "")
     include_directories("${GEMMI_DIR}/${CMAKE_INSTALL_INCLUDEDIR}")
-    link_directories("${GEMMI_DIR}/${CMAKE_INSTALL_LIBDIR}")
+    # An in-place gemmi build (BUILDING.md / setup.sh) leaves the shared
+    # library in the source root; an out-of-place or installed gemmi puts
+    # it under lib/. Search both.
+    link_directories("${GEMMI_DIR}" "${GEMMI_DIR}/${CMAKE_INSTALL_LIBDIR}")
 endif ()
 
 #

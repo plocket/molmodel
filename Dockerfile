@@ -1,102 +1,91 @@
+# Container image for building and running molmodel.
+#
+# Dependency policy: all three dependencies are built from pinned
+# source releases.
+# - gemmi 0.6.2 is required; newer gemmi does not compile against this
+#   code
+# - Simbody 3.9 per decisions/DECISION-simbody-3.9.md (Ubuntu's 3.7 crashes
+#   most tests)
+# - OpenMM 8.6.1, verified compatible with the OpenMMPlugin source
+#   (2025-11); apt's 8.1.2 also worked but is unpinned, so source is
+#   used for reproducibility
+#
+# Build:
+#   docker build -t molmodel .
+# Run the smoke test:
+#   docker run --rm molmodel
+# Open a shell:
+#   docker run -it --rm molmodel bash
 
+FROM ubuntu:24.04
 
-#############
-# New Dockerfile for MolModel        
-# 
-#############
+ARG SIMBODY_VERSION=3.9
+ARG GEMMI_VERSION=0.6.2
+ARG OPENMM_VERSION=8.6.1
 
-#Download base image 
-FROM ubuntu:22.04 as OSSetup
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y \
+        build-essential cmake git curl ca-certificates doxygen python3 \
+        libblas-dev liblapack-dev zlib1g-dev \
+        libxml2-dev libffi-dev libfftw3-dev
 
-#############
-#Get some libraries and executables
-#############
-# cmake requires build-essential libssl-dev
-RUN apt update
-#RUN apt upgrade
-# This repo has python:
-RUN add-apt-repository -y ppa:deadsnakes/ppa
-RUN apt install -y git wget swig doxygen libblas-dev liblapack-dev  cmake-curses-gui zlib1g zlib1g-dev apt-utils snapd build-essential libssl-dev software-properties-common lsb-release vim python3.9
-RUN mkdir /github
-#############
+# gemmi 0.6.2 from pinned source. molmodel requires 0.6.x; newer gemmi
+# does not compile against this code.
+RUN curl -sL "https://github.com/project-gemmi/gemmi/archive/refs/tags/v${GEMMI_VERSION}.tar.gz" \
+        -o /tmp/gemmi.tar.gz && \
+    mkdir /opt/gemmi && tar -xzf /tmp/gemmi.tar.gz -C /opt/gemmi --strip-components=1 && \
+    rm /tmp/gemmi.tar.gz && \
+    cmake -S /opt/gemmi -B /opt/gemmi/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=ON \
+        -DUSE_PYTHON=OFF && \
+    cmake --build /opt/gemmi/build -j"$(nproc)" && \
+    cmake --install /opt/gemmi/build
 
-#############
-#for cmake:
-#############
-WORKDIR /github
-RUN wget https://github.com/Kitware/CMake/archive/refs/tags/v3.25.0-rc3.tar.gz
-RUN tar -zxvf v3.25.0-rc3.tar.gz
-WORKDIR /github/CMake-3.25.0-rc3
-# Build cmake
-RUN ./bootstrap
-RUN gmake -j8
-RUN gmake install
-#############
+# Simbody 3.9 from pinned source. Ubuntu's packaged Simbody (3.7) crashes
+# most of molmodel's test suite; see decisions/DECISION-simbody-3.9.md.
+RUN curl -sL "https://github.com/simbody/simbody/archive/refs/tags/Simbody-${SIMBODY_VERSION}.tar.gz" \
+        -o /tmp/simbody.tar.gz && \
+    mkdir /opt/simbody && tar -xzf /tmp/simbody.tar.gz -C /opt/simbody --strip-components=1 && \
+    rm /tmp/simbody.tar.gz && \
+    cmake -S /opt/simbody -B /opt/simbody/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DBUILD_EXAMPLES=OFF \
+        -DBUILD_TESTING=OFF && \
+    cmake --build /opt/simbody/build -j"$(nproc)" && \
+    cmake --install /opt/simbody/build && \
+    ldconfig
 
-#############
-# clone git repos
-#############
-WORKDIR /github
-RUN git clone https://github.com/project-gemmi/gemmi.git /github/gemmi
-#get a specific release of openmm:
-RUN git clone https://github.com/pandegroup/openmm.git   /github/openmm --branch 7.7.0
-RUN git clone  -b simbody-3.7 --single-branch https://github.com/simbody/simbody.git /github/simbody
-RUN git clone https://github.com/seqan/seqan.git /github/seqan
-# Clone specifically molmodel 3.1.0:
-RUN git clone -b v3.1.0  https://github.com/samuelflores/molmodel.git /github/molmodel
-# make build directories
-RUN mkdir /github/gemmi/build
-RUN mkdir /github/simbody/build
-RUN mkdir /github/molmodel/build
-RUN mkdir /github/openmm/build
-#############
+# OpenMM 8.6.1 from pinned source. Python wrappers and examples are off;
+# molmodel only needs the core library and plugin headers. The docs
+# subtree is pruned below its top level: OpenMM's build requires
+# docs-source/CMakeLists.txt to exist, but nothing deeper is needed (see
+# scripts/setup.sh extract() for why).
+RUN curl -sL "https://github.com/openmm/openmm/archive/refs/tags/${OPENMM_VERSION}.tar.gz" \
+        -o /tmp/openmm.tar.gz && \
+    mkdir /opt/openmm && tar -xzf /tmp/openmm.tar.gz -C /opt/openmm --strip-components=1 \
+        --exclude='*/docs-source/*/*' && \
+    rm /tmp/openmm.tar.gz && \
+    cmake -S /opt/openmm -B /opt/openmm/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DOPENMM_BUILD_EXAMPLES=OFF \
+        -DOPENMM_BUILD_PYTHON_WRAPPERS=OFF && \
+    cmake --build /opt/openmm/build -j"$(nproc)" && \
+    cmake --install /opt/openmm/build && \
+    ldconfig
 
-#############
-# build gemmi    
-#############
-WORKDIR /github/gemmi/build
-#latest build is not compatible with MMB. checkout version 5.6, 21 sept 2022:
-RUN git checkout cca2ac864f47c9690aec73c7702bb5247d665f5a
-WORKDIR /github/gemmi/build
-RUN cmake ..
-RUN make -j8
-RUN make install
-#############
+# molmodel. GEMMI_DIR points at the gemmi source tree, whose headers and
+# libraries CMakeLists.txt expects to find in place.
+WORKDIR /opt/molmodel
+COPY . /opt/molmodel
+RUN cmake -S . -B build \
+        -DGEMMI_DIR=/opt/gemmi \
+        -DCMAKE_BUILD_TYPE=Release && \
+    cmake --build build -j"$(nproc)" && \
+    cmake --install build && \
+    ldconfig
 
-#############
-# Build simbody 
-#############
-WORKDIR /github/simbody/build
-RUN cmake -DUSE_GEMMI=TRUE -DGEMMI_PATH=/github/gemmi/include -DSimbody_DIR=/usr/local/lib/cmake/simbody/ -DCMAKE_INSTALL_PREFIX=/usr/local -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_TESTING_SHARED=OFF -DBUILD_TESTING_STATIC=OFF ..
-RUN make -j8
-RUN make install
-#############
-
-#############
-# build openmm   
-#############
-WORKDIR /github/openmm/build
-RUN cmake ..
-RUN make -j8
-RUN make install
-#############
-
-#############
-# Build molmodel
-#############
-WORKDIR  /github/molmodel/build
-RUN cmake -DUSE_GEMMI=TRUE -DGEMMI_PATH=/github/gemmi/include -DSimbody_DIR=/usr/local/lib/cmake/simbody/ -DCMAKE_INSTALL_PREFIX=/usr/local -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=ON  -DBUILD_TESTING_SHARED=ON  -DBUILD_TESTING_STATIC=ON.  -DCMAKE_BUILD_TYPE=Release ..
-RUN make -j8
-RUN make install
-#############
-
-
-#############
-# Set up environment
-#############
-ENV LD_LIBRARY_PATH=/usr/local/lib:/usr/local/openmm/lib
-ENV PATH "/usr/local/bin:$PATH"
-WORKDIR /work                  
-#############
-# Done!
-#############
+# Smoke test: a program that does not need a visualizer.
+CMD ["build/TestEthane"]

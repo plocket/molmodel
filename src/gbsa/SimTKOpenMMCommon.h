@@ -160,7 +160,7 @@ class SimTKOpenMMCommon {
 
 // above define should be removed once CommonTk is removed
 
-class StringComparisonForMapPtr : public std::binary_function< std::string*, std::string*, bool > {
+class StringComparisonForMapPtr {
 
    public:
 
@@ -169,7 +169,7 @@ class StringComparisonForMapPtr : public std::binary_function< std::string*, std
       }
 };
 
-class StringComparisonForMap : public std::binary_function< const std::string&, const std::string&, bool > {
+class StringComparisonForMap {
 
    public:
 
