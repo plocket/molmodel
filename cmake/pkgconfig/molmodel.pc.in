@@ -6,5 +6,7 @@ Name: molmodel
 Description: Molmodel Libraries
 Version: @MOLMODEL_VERSION@
 Requires:
-Libs: -L${libdir} -lmolmodel @PKGCONFIG_PLATFORM_LIBS@
-CFlags: -I${includedir} -std=c++14
+Libs: -L${libdir} -lSimTKmolmodel @PKGCONFIG_PLATFORM_LIBS@
+# gemmi ships no .pc file and simbody.pc's Cflags field is misspelled, so
+# dependency include dirs are listed here instead of via Requires:.
+Cflags: -I${includedir} -I${prefix}/include/simbody -I${prefix}/include -std=c++20

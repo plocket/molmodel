@@ -211,6 +211,7 @@ case "$(uname -s)" in
 esac
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$PREFIX" \
     -DSimbody_DIR="$PREFIX/lib/cmake/simbody" \
     -DOpenMM_INCLUDE_DIR="$PREFIX/include" \
     -DOpenMM_LIBRARY="$OPENMM_LIBRARY_FILE" \

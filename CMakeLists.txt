@@ -101,6 +101,17 @@ find_package(Simbody REQUIRED)
 find_package(OpenMM REQUIRED)
 find_package(ZLIB REQUIRED)
 
+# gemmi: prefer the installed CONFIG package. Its CMake config exports the
+# gemmi::gemmi_cpp target, which carries the include dirs and the
+# GEMMI_SHARED compile definition. If no config is found, fall back to the
+# raw GEMMI_DIR directory mechanism below.
+set(MOLMODEL_USES_GEMMI_TARGET FALSE)
+find_package(gemmi CONFIG QUIET)
+if (gemmi_FOUND)
+    set(MOLMODEL_USES_GEMMI_TARGET TRUE)
+    message(STATUS "Using gemmi CONFIG package (target gemmi::gemmi_cpp)")
+endif ()
+
 GET_SIMBODY_VERSION(${Simbody_VERSION})
 
 # Simbody 3.7 and older have a bug that segfaults 25 of the 37 tests
@@ -312,18 +323,19 @@ ENDFOREACH(subdir)
 
 INCLUDE_DIRECTORIES(BEFORE ${PROJECT_SOURCE_DIR}/src)
 
-# Default to the vendored gemmi under third_party/ if GEMMI_DIR was not
-# provided on the command line. The include path below points into gemmi's
-# source tree, and the library paths cover both an in-place build (shared
-# library left in the source root, as BUILDING.md and scripts/setup.sh do)
-# and an installed layout (library under lib/).
-if ("${GEMMI_DIR}" STREQUAL "")
+# Fallback when no gemmi CMake config was found: default to the vendored
+# gemmi under third_party/ if GEMMI_DIR was not provided on the command
+# line. The include path below points into gemmi's source tree, and the
+# library paths cover both an in-place build (shared library left in the
+# source root, as BUILDING.md and scripts/setup.sh do) and an installed
+# layout (library under lib/).
+if (NOT MOLMODEL_USES_GEMMI_TARGET AND "${GEMMI_DIR}" STREQUAL "")
     if (EXISTS "${CMAKE_SOURCE_DIR}/third_party/gemmi-0.6.2/CMakeLists.txt")
         set(GEMMI_DIR "${CMAKE_SOURCE_DIR}/third_party/gemmi-0.6.2")
     endif ()
 endif ()
 
-if (NOT "${GEMMI_DIR}" STREQUAL "")
+if (NOT MOLMODEL_USES_GEMMI_TARGET AND NOT "${GEMMI_DIR}" STREQUAL "")
     include_directories("${GEMMI_DIR}/${CMAKE_INSTALL_INCLUDEDIR}")
     # An in-place gemmi build (BUILDING.md / setup.sh) leaves the shared
     # library in the source root; an out-of-place or installed gemmi puts
@@ -353,6 +365,21 @@ else ()
     set(SIMBODY_FIXED_STATIC_LIBS ${Simbody_STATIC_LIBRARIES})
 endif ()
 
+# Usage requirements shared by the library targets. Simbody headers are
+# part of the installed molmodel headers, so the Simbody imported targets
+# go on the PUBLIC interface; consumers resolve them through
+# find_dependency(Simbody) in MolmodelConfig.cmake. When gemmi was found
+# via its CONFIG package, gemmi::gemmi_cpp is PUBLIC too. The raw-dir
+# fallback can only be PRIVATE: there is no target to export, so fallback
+# consumers must locate gemmi headers and libraries themselves.
+set(MOLMODEL_PUBLIC_LINK_LIBS SimTKcommon SimTKmath SimTKsimbody)
+set(MOLMODEL_PRIVATE_LINK_LIBS)
+if (MOLMODEL_USES_GEMMI_TARGET)
+    list(APPEND MOLMODEL_PUBLIC_LINK_LIBS gemmi::gemmi_cpp)
+else ()
+    list(APPEND MOLMODEL_PRIVATE_LINK_LIBS gemmi_cpp)
+endif ()
+
 if (BUILD_SHARED_LIBRARIES)
     add_library(
         ${SHARED_TARGET} SHARED
@@ -368,20 +395,32 @@ if (BUILD_SHARED_LIBRARIES)
     )
     target_compile_definitions(${SHARED_TARGET} PRIVATE -DSimTK_MOLMODEL_BUILDING_SHARED_LIBRARY)
 
+    # Both dirs are needed on the build interface: include/ resolves
+    # "SimTKmolmodel.h" and "molmodel/internal/..."; include/molmodel
+    # matches the installed layout, where the umbrella headers land in
+    # include/molmodel/ and the API headers in include/molmodel/molmodel/.
+    target_include_directories(${SHARED_TARGET} SYSTEM PUBLIC
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include/molmodel>
+        $<INSTALL_INTERFACE:include/molmodel>
+    )
+
     if (WIN32)
         target_link_libraries(
             ${SHARED_TARGET}
+            PUBLIC ${MOLMODEL_PUBLIC_LINK_LIBS}
             PRIVATE ${SIMBODY_FIXED_LIBS}
             PRIVATE ${ZLIB_LIBRARIES}
             PRIVATE ws2_32
-            PRIVATE gemmi_cpp
+            PRIVATE ${MOLMODEL_PRIVATE_LINK_LIBS}
         )
     else ()
         target_link_libraries(
             ${SHARED_TARGET}
+            PUBLIC ${MOLMODEL_PUBLIC_LINK_LIBS}
             PRIVATE ${SIMBODY_FIXED_LIBS}
             PRIVATE ${ZLIB_LIBRARIES}
-            PRIVATE gemmi_cpp
+            PRIVATE ${MOLMODEL_PRIVATE_LINK_LIBS}
         )
     endif ()
 
@@ -408,20 +447,28 @@ if (BUILD_STATIC_LIBRARIES)
     )
     target_compile_definitions(${STATIC_TARGET} PRIVATE -DSimTK_MOLMODEL_BUILDING_STATIC_LIBRARY -DSimTK_USE_STATIC_LIBRARIES)
 
+    target_include_directories(${STATIC_TARGET} SYSTEM PUBLIC
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include/molmodel>
+        $<INSTALL_INTERFACE:include/molmodel>
+    )
+
     if (WIN32)
         target_link_libraries(
             ${STATIC_TARGET}
+            PUBLIC ${MOLMODEL_PUBLIC_LINK_LIBS}
             PRIVATE ${SIMBODY_FIXED_STATIC_LIBS}
             PRIVATE ${ZLIB_LIBRARIES}
             PRIVATE ws2_32
-            PRIVATE gemmi_cpp
+            PRIVATE ${MOLMODEL_PRIVATE_LINK_LIBS}
         )
     else ()
         target_link_libraries(
             ${STATIC_TARGET}
+            PUBLIC ${MOLMODEL_PUBLIC_LINK_LIBS}
             PRIVATE ${SIMBODY_FIXED_STATIC_LIBS}
             PRIVATE ${ZLIB_LIBRARIES}
-            PRIVATE gemmi_cpp
+            PRIVATE ${MOLMODEL_PRIVATE_LINK_LIBS}
         )
     endif ()
 
@@ -465,6 +512,10 @@ INSTALL(FILES ${TOPLEVEL_DOCS} DESTINATION doc)
 
 set(PKG_NAME ${PROJECT_NAME})
 set(PKG_LIBRARIES ${MOLMODEL_LIBRARY_NAME})
+
+# Passed into MolmodelConfig.cmake.in so the installed config only requires
+# the gemmi package when the export actually references gemmi::gemmi_cpp.
+set(MOLMODEL_CONFIG_USES_GEMMI_TARGET ${MOLMODEL_USES_GEMMI_TARGET})
 
 if (WIN32)
     set(MOLMODEL_CMAKE_DIR cmake)

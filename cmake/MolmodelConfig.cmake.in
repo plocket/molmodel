@@ -16,6 +16,15 @@
 
 @PACKAGE_INIT@
 
+# The exported targets reference Simbody imported targets (and
+# gemmi::gemmi_cpp when gemmi was found via its CONFIG package), so those
+# packages must be loaded first.
+include(CMakeFindDependencyMacro)
+find_dependency(Simbody CONFIG)
+if (@MOLMODEL_CONFIG_USES_GEMMI_TARGET@)
+    find_dependency(gemmi CONFIG)
+endif ()
+
 set_and_check(@PKG_NAME@_ROOT_DIR
               "@PACKAGE_CMAKE_INSTALL_PREFIX@")
 

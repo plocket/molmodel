@@ -76,12 +76,12 @@ RUN curl -sL "https://github.com/openmm/openmm/archive/refs/tags/${OPENMM_VERSIO
     cmake --install /opt/openmm/build && \
     ldconfig
 
-# molmodel. GEMMI_DIR points at the gemmi source tree, whose headers and
-# libraries CMakeLists.txt expects to find in place.
+# molmodel. gemmi is found through its installed CMake config (it was
+# installed into /usr/local above, which is on the default CMake search
+# path); no GEMMI_DIR hint is needed.
 WORKDIR /opt/molmodel
 COPY . /opt/molmodel
 RUN cmake -S . -B build \
-        -DGEMMI_DIR=/opt/gemmi \
         -DCMAKE_BUILD_TYPE=Release && \
     cmake --build build -j"$(nproc)" && \
     cmake --install build && \
