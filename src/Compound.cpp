@@ -102,6 +102,9 @@ BiotypeIndex SimTK_MOLMODEL_EXPORT getBiotypeIndex(
         // Atom type never has leading digit found on hydrogen instances
         int startPos = atomI->find_first_not_of("0123456789");
 
+        // Skip empty or all-digit names. Such names have no letters left.
+        if (startPos == (int)std::string::npos) continue;
+
         moreAtomNames.insert(atomI->substr(startPos)); // First atom name is the standard one
 
         int endPos = atomI->find_last_not_of("0123456789");
